@@ -65,10 +65,10 @@ async function zeigePortal(session) {
   if (location.hash) history.replaceState(null, '', location.pathname);
 
   const { data: admin } = await sb.from('admin').select('email').maybeSingle();
-  wer.replaceChildren(
+  wer.replaceChildren(...[
     session.user.email,
     admin ? el('a', { href: 'admin.html', class: 'knopf zweit klein' }, 'Verwaltung') : null,
-    el('button', { class: 'zweit klein', onclick: meldeAb }, 'Abmelden'));
+    el('button', { class: 'zweit klein', onclick: meldeAb }, 'Abmelden')].filter(Boolean));
 
   const { data: stwegs, error } = await sb.from('stweg').select('id, name, adresse').order('name');
   if (error) return fehler(error);

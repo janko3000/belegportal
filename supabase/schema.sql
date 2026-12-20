@@ -105,6 +105,16 @@ drop policy if exists "admin selbst" on public.admin;
 create policy "admin selbst" on public.admin for select to authenticated
   using (lower(email) = public.meine_email());
 
+-- ---------- Rechte für angemeldete Benutzer -----------------
+-- Neuere Supabase-Projekte geben neue Tabellen nicht mehr automatisch frei.
+-- Was jemand wirklich sieht, entscheiden weiterhin die Regeln oben.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.stweg, public.eigentuemer, public.beleg to authenticated;
+grant select on public.admin to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.meine_email(), public.ist_admin(),
+  public.ist_eigentuemer(bigint), public.ist_eigentuemer_ordner(text) to authenticated;
+
 -- ---------- Dateiablage (Storage) ---------------------------
 
 -- Privater Bucket: Dateien nur über kurzlebige, signierte Links
