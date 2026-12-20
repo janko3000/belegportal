@@ -6,8 +6,8 @@
 // Den "service_role / secret" Schlüssel NIE hier eintragen!
 // ============================================================
 
-const SUPABASE_URL = 'https://DEIN-PROJEKT.supabase.co';
-const SUPABASE_ANON_KEY = 'DEIN-ANON-KEY';
+const SUPABASE_URL = 'https://noaipfvgxmfjdrvttjjv.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ukX35786GRZe3yIaObeLtg_cS6Vs5pJ';
 
 // Name, der oben im Portal angezeigt wird
 const PORTAL_NAME = 'Belegportal';
