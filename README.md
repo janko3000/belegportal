@@ -14,7 +14,7 @@ Oben rechts erscheinen nur die Ansichten, die zur angemeldeten Person passen.
 
 ## Wie es gebaut ist
 
-- Reines HTML, CSS und JavaScript, kein Build-Schritt. Läuft auf GitHub Pages.
+- Reines HTML, CSS und JavaScript, kein Build-Schritt. Läuft auf GitHub Pages unter https://belegportal.stefanka.ch/ (Datei `CNAME`).
 - [Supabase](https://supabase.com) für Anmeldung (Link per E-Mail), Datenbank und Dateiablage.
 - Wer was sehen darf, entscheidet die Datenbank (Row Level Security in `supabase/schema.sql`), nicht die Webseite. Deshalb darf dieser Code öffentlich sein.
 
@@ -36,7 +36,7 @@ Oben rechts erscheinen nur die Ansichten, die zur angemeldeten Person passen.
    ```
 2. **config.js:** Project URL und den **publishable/anon** Key eintragen (Project Settings → API Keys). Den **secret** Key nie in den Code schreiben.
 3. **GitHub Pages:** Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
-4. **Supabase → Authentication → URL Configuration:** Site URL und Redirect URL auf `https://janko3000.github.io/belegportal/` setzen.
+4. **Supabase → Authentication → URL Configuration:** Site URL auf `https://belegportal.stefanka.ch/` setzen, bei Redirect URLs `https://belegportal.stefanka.ch/**` eintragen.
 5. **Supabase → Authentication → Hooks:** «Before User Created» mit der Postgres-Funktion `hook_nur_hinterlegte` einschalten. So können sich nur Adressen aus `person` und `admin` registrieren. «Confirm email» muss eingeschaltet bleiben, weil das Portal Personen an der E-Mail-Adresse erkennt.
 6. **Captcha (Cloudflare Turnstile):** Zuerst den Site Key in `config.js` eintragen und veröffentlichen. Erst danach in Supabase unter Authentication den Captcha-Schutz mit dem Secret Key einschalten, sonst kann sich niemand mehr anmelden.
 7. **Im Portal unter Admin:** Objekte und Personen erfassen und zuordnen, auch dich selbst, wenn du irgendwo Eigentümer bist.
