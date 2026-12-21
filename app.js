@@ -108,7 +108,8 @@ function zeigeLogin() {
     el('h2', {}, 'Anmelden'),
     el('p', {}, 'Ihre Belege – jederzeit abrufbar.'),
     form,
-    el('p', { class: 'hinweis' }, 'Sie erhalten einen Link per E-Mail. Ein Passwort ist nicht nötig. Verwenden Sie die Adresse, die bei der Verwaltung hinterlegt ist. Keine Mail erhalten? Prüfen Sie die Schreibweise und den Spam-Ordner, oder wenden Sie sich an die Verwaltung.')));
+    el('p', { class: 'hinweis' }, 'Sie erhalten einen Link per E-Mail. Ein Passwort ist nicht nötig. Verwenden Sie die Adresse, die bei der Verwaltung hinterlegt ist. Keine Mail erhalten? Prüfen Sie die Schreibweise und den Spam-Ordner, oder wenden Sie sich an die Verwaltung.'),
+    el('p', { class: 'hinweis' }, el('a', { href: 'datenschutz.html' }, 'Datenschutz'))));
 
   if (TURNSTILE_SITE_KEY) {
     knopf.disabled = true;
