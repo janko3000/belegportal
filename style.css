@@ -66,6 +66,7 @@ button.zweit:hover { background: var(--grau); }
 button.klein { padding: 5px 10px; font-size: .85rem; }
 button.gefahr { color: var(--rot); }
 
+.captcha:not(:empty) { margin-bottom: 14px; }
 .hinweis { font-size: .85rem; color: var(--leise); }
 .meldung { padding: 10px 12px; border-radius: 6px; margin-top: 12px; font-size: .92rem; }
 .meldung.ok { background: #e7f5ec; color: var(--gruen); }

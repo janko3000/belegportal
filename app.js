@@ -43,12 +43,37 @@ async function start() {
 
 // ---------- Anmeldung per Mail-Link -------------------------
 
+// Meldung aus hook_nur_hinterlegte (supabase/schema.sql)
+const NICHT_HINTERLEGT = 'Anmeldung nicht möglich.';
+
+function ladeTurnstile() {
+  return new Promise((fertig, fehler) => {
+    if (window.turnstile) return fertig();
+    document.head.append(el('script', {
+      src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+      onload: fertig, onerror: fehler
+    }));
+  });
+}
+
 function zeigeLogin() {
   wer.replaceChildren();
   nav.replaceChildren();
   const email = el('input', { type: 'email', required: true, autocomplete: 'email', placeholder: 'name@beispiel.ch' });
   const knopf = el('button', { type: 'submit' }, 'Anmeldelink senden');
   const meldung = el('div');
+  const captcha = el('div', { class: 'captcha' });
+  let captchaToken, captchaId;
+
+  function zeigeMeldung(art, text) {
+    meldung.className = 'meldung ' + art;
+    meldung.textContent = text;
+  }
+
+  function setzeToken(token) {
+    captchaToken = token;
+    knopf.disabled = !token;
+  }
 
   const form = el('form', {
     onsubmit: async (e) => {
@@ -56,21 +81,45 @@ function zeigeLogin() {
       knopf.disabled = true;
       const { error } = await sb.auth.signInWithOtp({
         email: email.value.trim(),
-        options: { emailRedirectTo: location.origin + location.pathname }
+        options: { emailRedirectTo: location.origin + location.pathname, captchaToken }
       });
-      knopf.disabled = false;
-      meldung.className = 'meldung ' + (error ? 'fehler' : 'ok');
-      meldung.textContent = error
-        ? 'Das hat nicht geklappt: ' + error.message
-        : 'Falls diese Adresse hinterlegt ist, erhalten Sie in Kürze eine E-Mail mit Ihrem Anmeldelink. Bitte auch den Spam-Ordner prüfen.';
+      // Ein Token gilt nur einmal
+      if (TURNSTILE_SITE_KEY) { setzeToken(undefined); turnstile.reset(captchaId); }
+      else knopf.disabled = false;
+      if (error) console.warn('Anmeldung:', error.message);
+      // Nicht hinterlegte Adressen erhalten dieselbe Meldung wie hinterlegte
+      if (error && !error.message.includes(NICHT_HINTERLEGT)) {
+        zeigeMeldung('fehler', 'Das hat nicht geklappt. Bitte versuchen Sie es in einigen Minuten nochmals.');
+      } else {
+        zeigeMeldung('ok', 'Falls diese Adresse hinterlegt ist, erhalten Sie in Kürze eine E-Mail mit Ihrem Anmeldelink. Bitte auch den Spam-Ordner prüfen.');
+      }
     }
-  }, el('label', {}, 'E-Mail-Adresse'), email, el('p'), knopf, meldung);
+  }, el('label', {}, 'E-Mail-Adresse'), email, el('p'), captcha, knopf, meldung);
 
   inhalt.replaceChildren(el('div', { class: 'karte schmal' },
     el('h2', {}, 'Anmelden'),
     el('p', {}, 'Ihre Belege – jederzeit abrufbar.'),
     form,
     el('p', { class: 'hinweis' }, 'Sie erhalten einen Link per E-Mail. Ein Passwort ist nicht nötig. Verwenden Sie die Adresse, die bei der Verwaltung hinterlegt ist.')));
+
+  if (TURNSTILE_SITE_KEY) {
+    knopf.disabled = true;
+    ladeTurnstile().then(() => {
+      captchaId = turnstile.render(captcha, {
+        sitekey: TURNSTILE_SITE_KEY,
+        language: 'de',
+        callback: setzeToken,
+        'expired-callback': () => setzeToken(undefined),
+        'error-callback': (code) => {
+          console.warn('Captcha:', code);
+          setzeToken(undefined);
+          zeigeMeldung('fehler', 'Die Sicherheitsprüfung hat nicht geklappt. Falls der Knopf gesperrt bleibt, bitte die Seite neu laden.');
+          return true;
+        }
+      });
+    }).catch(() => zeigeMeldung('fehler',
+      'Die Sicherheitsprüfung konnte nicht geladen werden. Bitte Werbeblocker prüfen und die Seite neu laden.'));
+  }
 }
 
 // ---------- Nach dem Anmelden: Rollen laden ------------------

@@ -179,6 +179,24 @@ create policy "dokument schreiben" on public.dokument for all to authenticated
   using (public.ist_admin() or public.ist_verwalter(objekt_id))
   with check (public.ist_admin() or public.ist_verwalter(objekt_id));
 
+-- ---------- Registrierung nur für hinterlegte Adressen ------
+-- Einschalten unter Authentication -> Hooks -> "Before User Created".
+-- Der Text der Meldung steht auch in app.js (NICHT_HINTERLEGT).
+create or replace function public.hook_nur_hinterlegte(event jsonb)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_email text := lower(trim(coalesce(event -> 'user' ->> 'email', '')));
+begin
+  if v_email <> '' and (
+       exists (select 1 from public.person where lower(email) = v_email)
+    or exists (select 1 from public.admin  where lower(email) = v_email)) then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object('error', jsonb_build_object(
+    'http_code', 403, 'message', 'Anmeldung nicht möglich.'));
+end;
+$$;
+
 -- ---------- Rechte für angemeldete Benutzer -----------------
 -- Was jemand wirklich sieht, entscheiden die Regeln oben.
 grant usage on schema public to authenticated;
@@ -186,6 +204,11 @@ grant select, insert, update, delete on public.objekt, public.person, public.zuo
 grant select on public.admin to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
+
+-- Den Hook darf nur die Anmeldung von Supabase aufrufen
+grant usage on schema public to supabase_auth_admin;
+grant execute on function public.hook_nur_hinterlegte(jsonb) to supabase_auth_admin;
+revoke execute on function public.hook_nur_hinterlegte(jsonb) from authenticated, anon, public;
 
 -- ---------- Dateiablage (Storage) ---------------------------
 

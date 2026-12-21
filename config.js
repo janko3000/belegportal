@@ -9,6 +9,10 @@
 const SUPABASE_URL = 'https://noaipfvgxmfjdrvttjjv.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_ukX35786GRZe3yIaObeLtg_cS6Vs5pJ';
 
+// Captcha (Cloudflare Turnstile): der öffentliche "Site Key".
+// Leer = kein Captcha. Den "Secret Key" NIE hier eintragen, er gehört in Supabase.
+const TURNSTILE_SITE_KEY = '0x4AAAAAAG7LQ97IGgYJ0LWO';
+
 // Name, der oben im Portal angezeigt wird
 const PORTAL_NAME = 'Belegportal';
 

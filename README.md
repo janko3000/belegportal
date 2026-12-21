@@ -37,7 +37,9 @@ Oben rechts erscheinen nur die Ansichten, die zur angemeldeten Person passen.
 2. **config.js:** Project URL und den **publishable/anon** Key eintragen (Project Settings → API Keys). Den **secret** Key nie in den Code schreiben.
 3. **GitHub Pages:** Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 4. **Supabase → Authentication → URL Configuration:** Site URL und Redirect URL auf `https://janko3000.github.io/belegportal/` setzen.
-5. **Im Portal unter Admin:** Objekte und Personen erfassen und zuordnen, auch dich selbst, wenn du irgendwo Eigentümer bist.
+5. **Supabase → Authentication → Hooks:** «Before User Created» mit der Postgres-Funktion `hook_nur_hinterlegte` einschalten. So können sich nur Adressen aus `person` und `admin` registrieren. «Confirm email» muss eingeschaltet bleiben, weil das Portal Personen an der E-Mail-Adresse erkennt.
+6. **Captcha (Cloudflare Turnstile):** Zuerst den Site Key in `config.js` eintragen und veröffentlichen. Erst danach in Supabase unter Authentication den Captcha-Schutz mit dem Secret Key einschalten, sonst kann sich niemand mehr anmelden.
+7. **Im Portal unter Admin:** Objekte und Personen erfassen und zuordnen, auch dich selbst, wenn du irgendwo Eigentümer bist.
 
 Nach Änderungen an den Skripten die Versionsnummer `?v=…` in `index.html` erhöhen, damit Browser die neue Fassung laden.
 
