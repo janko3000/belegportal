@@ -1,0 +1,76 @@
+# Konzept Belegportal
+
+Stand: 21.12.2026. Dieses Dokument beschreibt, was das Portal können soll und wie es aufgebaut ist.
+
+## Ziel
+
+Ein Portal, in dem Verwalter Belege für ihre Objekte hochladen und Eigentümer bzw. Mieter genau die Belege sehen, die sie betreffen.
+
+Es gibt zwei Arten von Objekten:
+
+- **STWEG:** Eine Stockwerkeigentümergemeinschaft. Alle Eigentümer sehen alle Belege der Gemeinschaft.
+- **Mietwohnung:** Eine einzelne Wohnung. Die Mieter sehen die Belege ihrer Wohnung, aber nur aus ihrer Mietzeit.
+
+## Rollen
+
+| Rolle | Gilt für | Darf |
+|---|---|---|
+| **Admin** | alles | Objekte, Personen und Zuordnungen erfassen. Alles sehen und ändern. |
+| **Verwalter** | zugeordnete Objekte | Belege dieser Objekte hochladen, ansehen und löschen. Sieht, wer Zugriff auf seine Objekte hat (nur lesen). |
+| **Eigentümer** | eine STWEG | Alle Belege der STWEG ansehen und herunterladen. |
+| **Mieter** | eine Mietwohnung | Belege der Wohnung aus den Geschäftsjahren seiner Mietzeit ansehen und herunterladen. |
+
+- Eine Person kann mehrere Rollen haben, z. B. Admin und Eigentümer.
+- Ein Objekt kann mehrere Verwalter und mehrere Eigentümer bzw. Mieter haben (z. B. Konkubinatspaare).
+- Nur der Admin erfasst Objekte, Personen und Zuordnungen.
+
+## Regel für Mieterwechsel
+
+Jede Zuordnung hat ein Datum **von** und **bis** (beide optional).
+
+Ein Mieter sieht die Belege der Geschäftsjahre, in denen er dort gewohnt hat. Beispiel: Mietzeit 1.7.2025 bis 31.3.2027 → sichtbar sind die Jahre 2025, 2026 und 2027.
+
+Im Wechseljahr sehen alter und neuer Mieter beide die Belege dieses Jahres. Das ist gewollt, weil beide für dieses Jahr eine Nebenkostenabrechnung erhalten und die Belege dazu einsehen dürfen.
+
+Nach dem Auszug behält der Mieter den Zugriff auf seine Jahre, bis der Admin die Zuordnung deaktiviert.
+
+Für Eigentümer und Verwalter gilt keine Einschränkung nach Jahren. Ein Eigentümerwechsel wird durch Deaktivieren des alten Eigentümers abgebildet.
+
+## Datenmodell
+
+| Tabelle | Inhalt |
+|---|---|
+| `objekt` | Typ (`stweg` oder `mietwohnung`), Name |
+| `person` | Name, E-Mail (eindeutig) |
+| `zuordnung` | Person, Objekt, Rolle (`verwalter`, `eigentuemer`, `mieter`), von, bis, aktiv |
+| `dokument` | Objekt, Geschäftsjahr, Bezeichnung, Nummer, Dateipfad, hochgeladen am und von |
+| `admin` | E-Mail-Adressen der Admins (nur im SQL Editor änderbar) |
+
+Dateien liegen im privaten Speicher `dokumente` unter `<objekt>/<jahr>/<zufallsname>.pdf`.
+
+## Zugriffsregeln
+
+Die Regeln stehen in der Datenbank (Row Level Security), nicht in der Webseite.
+
+- **Objekt sehen:** Admin, oder aktive Zuordnung mit beliebiger Rolle.
+- **Dokument sehen und herunterladen:** Admin, aktiver Verwalter oder Eigentümer des Objekts, oder aktiver Mieter, wenn das Geschäftsjahr in seiner Mietzeit liegt.
+- **Dokument hochladen und löschen:** Admin, oder aktiver Verwalter des Objekts.
+- **Zuordnungen und Personen sehen:** Admin; jeder seine eigenen; Verwalter die seiner Objekte.
+- **Objekte, Personen und Zuordnungen ändern:** nur Admin.
+
+## Oberfläche
+
+Eine Seite mit bis zu drei Ansichten. Oben rechts erscheinen nur die Knöpfe, die zur angemeldeten Person passen.
+
+- **Meine Dokumente** (Eigentümer, Mieter): Objekt wählen, Geschäftsjahr wählen, Belege einzeln oder als Sammel-PDF mit Verzeichnis herunterladen.
+- **Verwaltung** (Verwalter, Admin): Objekt wählen, Belege per Drag-and-drop hochladen (Bezeichnung und Nummer aus dem Dateinamen), Belege ansehen und löschen, Liste der Personen mit Zugriff.
+- **Admin** (nur Admin): Objekte, Personen und Zuordnungen erfassen, Zuordnungen aktivieren, deaktivieren und mit Datum versehen.
+
+## Später
+
+- Zusätzliche Angaben zum Objekt: Adresse, bei STWEG die Wertquote usw.
+- Persönliche Dokumente für einzelne Personen (z. B. Einzahlungsscheine, Mietvertrag).
+- Kategorien für Dokumente.
+- Verwalter dürfen selbst Mieter oder Eigentümer erfassen.
+- Mail an Leser bei neuen Belegen.
+- Eigener Mailversand für die Anmelde-Links.

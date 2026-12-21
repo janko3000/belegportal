@@ -1,14 +1,30 @@
 // ============================================================
-// Eigentümer-Ansicht: Anmelden, Belege ansehen, herunterladen
+// Rahmen: Anmeldung, Rollen erkennen, zwischen Ansichten wechseln
+// Ansichten: dokumente.js (Meine Dokumente), verwaltung.js, admin.js
 // ============================================================
 
 const inhalt = document.getElementById('inhalt');
 const wer = document.getElementById('wer');
+const nav = document.getElementById('ansichten');
 document.getElementById('titel').textContent = PORTAL_NAME;
 document.title = PORTAL_NAME;
 
-let zustand = { stwegs: [], stweg: null, jahre: [], jahr: null, belege: [] };
+// Was die angemeldete Person darf
+const ich = {
+  email: '',
+  admin: false,
+  lese: [],        // [{ objekt, rolle, von, bis }] als Eigentümer oder Mieter
+  verwaltet: [],   // [objekt] als Verwalter (Admin: alle Objekte)
+  ansicht: null
+};
 
+const ANSICHTEN = {
+  dokumente:  { titel: 'Meine Dokumente', zeige: zeigeDokumente },
+  verwaltung: { titel: 'Verwaltung',      zeige: zeigeVerwaltung },
+  admin:      { titel: 'Admin',           zeige: zeigeAdmin }
+};
+
+let gestartet = false;
 start();
 
 async function start() {
@@ -19,10 +35,9 @@ async function start() {
     return;
   }
   const { data: { session } } = await sb.auth.getSession();
-  if (session) zeigePortal(session); else zeigeLogin();
-
+  if (session) starteSitzung(session); else zeigeLogin();
   sb.auth.onAuthStateChange((ereignis, s) => {
-    if (ereignis === 'SIGNED_IN' && s && !zustand.geladen) zeigePortal(s);
+    if (ereignis === 'SIGNED_IN' && s) starteSitzung(s);
   });
 }
 
@@ -30,6 +45,7 @@ async function start() {
 
 function zeigeLogin() {
   wer.replaceChildren();
+  nav.replaceChildren();
   const email = el('input', { type: 'email', required: true, autocomplete: 'email', placeholder: 'name@beispiel.ch' });
   const knopf = el('button', { type: 'submit' }, 'Anmeldelink senden');
   const meldung = el('div');
@@ -52,173 +68,122 @@ function zeigeLogin() {
 
   inhalt.replaceChildren(el('div', { class: 'karte schmal' },
     el('h2', {}, 'Anmelden'),
-    el('p', {}, 'Die Belege Ihrer Stockwerkeigentümergemeinschaft – jederzeit abrufbar.'),
+    el('p', {}, 'Ihre Belege – jederzeit abrufbar.'),
     form,
     el('p', { class: 'hinweis' }, 'Sie erhalten einen Link per E-Mail. Ein Passwort ist nicht nötig. Verwenden Sie die Adresse, die bei der Verwaltung hinterlegt ist.')));
 }
 
-// ---------- Portal nach dem Anmelden ------------------------
+// ---------- Nach dem Anmelden: Rollen laden ------------------
 
-async function zeigePortal(session) {
-  zustand.geladen = true;
-  // Link-Reste (#access_token=…) aus der Adresszeile entfernen
-  if (location.hash) history.replaceState(null, '', location.pathname);
+async function starteSitzung(session) {
+  if (gestartet) return;
+  gestartet = true;
+  if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
 
-  const { data: admin } = await sb.from('admin').select('email').maybeSingle();
-  wer.replaceChildren(...[
-    session.user.email,
-    admin ? el('a', { href: 'admin.html', class: 'knopf zweit klein' }, 'Verwaltung') : null,
-    el('button', { class: 'zweit klein', onclick: meldeAb }, 'Abmelden')].filter(Boolean));
+  ich.email = (session.user.email || '').toLowerCase();
+  inhalt.replaceChildren(el('p', { class: 'hinweis' }, 'Wird geladen …'));
+  try {
+    await ladeRollen();
+  } catch (e) {
+    zeichneKopf([]);
+    return zeigeFehler(e);
+  }
 
-  const { data: stwegs, error } = await sb.from('stweg').select('id, name, adresse').order('name');
-  if (error) return fehler(error);
-  zustand.stwegs = stwegs;
-
-  if (!stwegs.length) {
+  const moeglich = verfuegbareAnsichten();
+  if (!moeglich.length) {
+    zeichneKopf([]);
     inhalt.replaceChildren(el('div', { class: 'karte' },
       el('h2', {}, 'Kein Zugriff'),
-      el('p', {}, 'Für diese E-Mail-Adresse sind keine Belege freigegeben. Bitte wenden Sie sich an die Verwaltung.')));
+      el('p', {}, 'Für diese E-Mail-Adresse sind keine Dokumente freigegeben. Bitte wenden Sie sich an die Verwaltung.')));
     return;
   }
-  await waehleStweg(stwegs[0].id);
+  let gemerkt = null;
+  try { gemerkt = sessionStorage.getItem('ansicht'); } catch { /* egal */ }
+  wechsleAnsicht(moeglich.includes(gemerkt) ? gemerkt : moeglich[0]);
 }
 
-async function waehleStweg(id) {
-  zustand.stweg = zustand.stwegs.find(s => s.id === id);
-  const { data, error } = await sb.from('beleg').select('jahr').eq('stweg_id', id);
-  if (error) return fehler(error);
-  zustand.jahre = [...new Set(data.map(b => b.jahr))].sort((a, b) => b - a);
-  zustand.jahr = zustand.jahre[0] ?? null;
-  await ladeBelege();
-}
+async function ladeRollen() {
+  const { data: admin } = await sb.from('admin').select('email').maybeSingle();
+  ich.admin = !!admin;
 
-async function ladeBelege() {
-  zustand.belege = [];
-  if (zustand.jahr != null) {
-    const { data, error } = await sb.from('beleg')
-      .select('id, kreditor, nummer, datei_pfad, hochgeladen')
-      .eq('stweg_id', zustand.stweg.id).eq('jahr', zustand.jahr);
-    if (error) return fehler(error);
-    zustand.belege = data.sort(belegSortierung);
+  // Eigene Person: Admins und Verwalter sehen mehrere, darum nach E-Mail filtern
+  const { data: personen, error: e1 } = await sb.from('person').select('id, email');
+  if (e1) throw e1;
+  const person = personen.find(p => p.email.toLowerCase() === ich.email);
+
+  let zuordnungen = [];
+  if (person) {
+    const { data, error } = await sb.from('zuordnung')
+      .select('rolle, von, bis, objekt:objekt_id (id, typ, name)')
+      .eq('person_id', person.id).eq('aktiv', true);
+    if (error) throw error;
+    zuordnungen = data.filter(z => z.objekt);
   }
-  zeichne();
-}
+  const nachName = (a, b) => a.name.localeCompare(b.name, 'de-CH');
 
-function zeichne() {
-  const { stwegs, stweg, jahre, jahr, belege } = zustand;
-  const karten = [];
+  ich.lese = zuordnungen.filter(z => z.rolle !== 'verwalter')
+    .sort((a, b) => nachName(a.objekt, b.objekt));
 
-  if (stwegs.length > 1) {
-    const auswahl = el('select', { onchange: e => waehleStweg(Number(e.target.value)) },
-      stwegs.map(s => el('option', { value: s.id, selected: s.id === stweg.id }, s.name)));
-    karten.push(el('div', { class: 'karte' }, el('h2', {}, 'Gemeinschaft'), auswahl));
-  }
-
-  const kopf = el('div', { class: 'karte' },
-    el('h2', {}, 'Belege'),
-    el('p', {}, el('strong', {}, stweg.name), stweg.adresse ? ` · ${stweg.adresse}` : ''));
-
-  if (!jahre.length) {
-    kopf.append(el('p', { class: 'hinweis' }, 'Es sind noch keine Belege vorhanden.'));
-    karten.push(kopf);
+  if (ich.admin) {
+    const { data, error } = await sb.from('objekt').select('id, typ, name');
+    if (error) throw error;
+    ich.verwaltet = data.sort(nachName);
   } else {
-    kopf.append(
-      el('div', { class: 'tabs' }, jahre.map(j => el('button', {
-        class: j === jahr ? 'aktiv' : '',
-        onclick: () => { zustand.jahr = j; ladeBelege(); }
-      }, `Geschäftsjahr ${j}`))),
-      el('div', { class: 'zeile' },
-        el('p', { style: 'margin:0' }, `${belege.length} Belege · Geschäftsjahr ${jahr}`),
-        el('button', { class: 'zweit', onclick: e => sammelPdf(e.target) }, `Alle ${belege.length} Belege als ein PDF`)),
-      el('ul', { class: 'liste' }, belege.map(b => el('li', {},
-        el('span', { class: 'pdf' }, 'PDF'),
-        el('span', { class: 'name' }, belegName(b)),
-        el('button', { class: 'zweit klein', onclick: () => herunterladen(b) }, 'Herunterladen')))),
-      el('p', { class: 'hinweis' }, 'Rechnungen und Belege der Gemeinschaft, sortiert nach Kreditor. Die Belege sind vertraulich zu behandeln.'));
-    karten.push(kopf);
+    ich.verwaltet = zuordnungen.filter(z => z.rolle === 'verwalter').map(z => z.objekt).sort(nachName);
   }
-  inhalt.replaceChildren(...karten);
 }
 
-// ---------- Download ----------------------------------------
-
-async function herunterladen(b) {
-  const { data, error } = await sb.storage.from('belege')
-    .createSignedUrl(b.datei_pfad, 60, { download: belegName(b) + '.pdf' });
-  if (error) return alert('Download nicht möglich: ' + error.message);
-  location.href = data.signedUrl;
+function verfuegbareAnsichten() {
+  const a = [];
+  if (ich.lese.length) a.push('dokumente');
+  if (ich.verwaltet.length || ich.admin) a.push('verwaltung');
+  if (ich.admin) a.push('admin');
+  return a;
 }
 
-// Alle Belege eines Jahres zu einem PDF mit Verzeichnis zusammenfügen
-async function sammelPdf(knopf) {
-  const { stweg, jahr, belege } = zustand;
-  const text = knopf.textContent;
-  knopf.disabled = true;
+function zeichneKopf(moeglich) {
+  nav.replaceChildren(...(moeglich.length > 1 ? moeglich.map(k => el('button', {
+    class: k === ich.ansicht ? 'aktiv' : '',
+    onclick: () => wechsleAnsicht(k)
+  }, ANSICHTEN[k].titel)) : []));
+  wer.replaceChildren(el('span', { class: 'email' }, ich.email),
+    el('button', { class: 'zweit klein', onclick: meldeAb }, 'Abmelden'));
+}
+
+async function wechsleAnsicht(k) {
+  ich.ansicht = k;
+  try { sessionStorage.setItem('ansicht', k); } catch { /* egal */ }
+  zeichneKopf(verfuegbareAnsichten());
+  inhalt.replaceChildren(el('p', { class: 'hinweis' }, 'Wird geladen …'));
   try {
-    const { PDFDocument, StandardFonts, rgb } = PDFLib;
-    const gesamt = await PDFDocument.create();
-    const schrift = await gesamt.embedFont(StandardFonts.Helvetica);
-    const fett = await gesamt.embedFont(StandardFonts.HelveticaBold);
-
-    // 1. Alle Belege laden
-    const teile = [];
-    for (const [i, b] of belege.entries()) {
-      knopf.textContent = `Lade Beleg ${i + 1} von ${belege.length} …`;
-      const { data, error } = await sb.storage.from('belege').download(b.datei_pfad);
-      if (error) throw error;
-      const doc = await PDFDocument.load(await data.arrayBuffer(), { ignoreEncryption: true });
-      teile.push({ b, doc });
-    }
-
-    // 2. Verzeichnis-Seiten vorne (A4, ca. 38 Zeilen pro Seite)
-    const proSeite = 38;
-    const verzeichnisSeiten = Math.max(1, Math.ceil(teile.length / proSeite));
-    let seite = verzeichnisSeiten + 1;
-    const eintraege = teile.map(t => {
-      const e = { name: belegName(t.b), seite };
-      seite += t.doc.getPageCount();
-      return e;
-    });
-
-    // Helvetica kann nur WinAnsi-Zeichen; alles andere ersetzen
-    const sauber = s => s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?');
-
-    for (let s = 0; s < verzeichnisSeiten; s++) {
-      const p = gesamt.addPage([595.28, 841.89]);
-      let y = 790;
-      if (s === 0) {
-        p.drawText(sauber(`Belegverzeichnis ${stweg.name}`), { x: 50, y, size: 16, font: fett });
-        y -= 22;
-        p.drawText(sauber(`Geschäftsjahr ${jahr} · ${teile.length} Belege · erstellt ${new Date().toLocaleDateString('de-CH')}`),
-          { x: 50, y, size: 10, font: schrift, color: rgb(.35, .4, .45) });
-        y -= 30;
-      }
-      for (const e of eintraege.slice(s * proSeite, (s + 1) * proSeite)) {
-        p.drawText(sauber(e.name).slice(0, 80), { x: 50, y, size: 10, font: schrift });
-        p.drawText(`Seite ${e.seite}`, { x: 480, y, size: 10, font: schrift });
-        y -= 18;
-      }
-    }
-
-    // 3. Belege anhängen
-    for (const t of teile) {
-      const seiten = await gesamt.copyPages(t.doc, t.doc.getPageIndices());
-      seiten.forEach(p => gesamt.addPage(p));
-    }
-
-    knopf.textContent = 'PDF wird erstellt …';
-    const blob = new Blob([await gesamt.save()], { type: 'application/pdf' });
-    const a = el('a', { href: URL.createObjectURL(blob), download: `Belege ${stweg.name} ${jahr}.pdf` });
-    document.body.append(a); a.click(); a.remove();
+    await ANSICHTEN[k].zeige(inhalt);
   } catch (e) {
-    alert('Das Sammel-PDF konnte nicht erstellt werden: ' + (e.message || e));
-  } finally {
-    knopf.disabled = false;
-    knopf.textContent = text;
+    zeigeFehler(e);
   }
 }
 
-function fehler(error) {
+// Nach Änderungen im Admin (neue Objekte, Zuordnungen) Rollen neu laden
+async function aktualisiereRollen() {
+  await ladeRollen();
+  zeichneKopf(verfuegbareAnsichten());
+}
+
+function zeigeFehler(error) {
   inhalt.replaceChildren(el('div', { class: 'karte' },
-    el('h2', {}, 'Fehler'), el('p', {}, error.message || String(error))));
+    el('h2', {}, 'Fehler'), el('p', {}, error?.message || String(error))));
+}
+
+// ---------- Gemeinsame Helfer für die Ansichten -------------
+
+function meldung(ziel, text, ok = true) {
+  ziel.replaceChildren(el('div', { class: 'meldung ' + (ok ? 'ok' : 'fehler') }, text));
+}
+
+function objektAuswahl(objekte, gewaehlt, beiWechsel, beschriftung = o => `${o.name} · ${TYPEN[o.typ]}`) {
+  return el('select', { onchange: e => beiWechsel(Number(e.target.value)) },
+    objekte.map(o => el('option', { value: o.id, selected: o.id === gewaehlt }, beschriftung(o))));
+}
+
+function pruefe({ error }) {
+  if (error) throw error;
 }

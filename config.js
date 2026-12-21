@@ -35,18 +35,22 @@ function el(tag, attrs = {}, ...kinder) {
 }
 
 function datum(iso) {
-  return new Date(iso).toLocaleDateString('de-CH');
+  return iso ? new Date(iso).toLocaleDateString('de-CH') : '';
 }
 
-function belegName(b) {
-  return b.nummer ? `${b.kreditor} - ${b.nummer}` : b.kreditor;
+function dokName(d) {
+  return d.nummer ? `${d.bezeichnung} - ${d.nummer}` : d.bezeichnung;
 }
 
-// Natürliche Sortierung: Kreditor, dann Belegnummer (1002 vor 1010)
-function belegSortierung(a, b) {
-  return a.kreditor.localeCompare(b.kreditor, 'de-CH', { sensitivity: 'base' }) ||
+// Natürliche Sortierung: Bezeichnung, dann Nummer (1002 vor 1010)
+function dokSortierung(a, b) {
+  return a.bezeichnung.localeCompare(b.bezeichnung, 'de-CH', { sensitivity: 'base' }) ||
     String(a.nummer ?? '').localeCompare(String(b.nummer ?? ''), 'de-CH', { numeric: true });
 }
+
+const TYPEN = { stweg: 'STWEG', mietwohnung: 'Mietwohnung' };
+const ROLLEN = { verwalter: 'Verwalter', eigentuemer: 'Eigentümer', mieter: 'Mieter' };
+const BUCKET = 'dokumente';
 
 async function meldeAb() {
   await sb.auth.signOut();

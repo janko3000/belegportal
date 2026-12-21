@@ -98,3 +98,27 @@ button.gefahr { color: var(--rot); }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: 12px; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rand); }
 td input { padding: 5px 8px; }
+
+/* Umschalter zwischen den Ansichten */
+.ansichten { display: flex; gap: 4px; flex-wrap: wrap; }
+.ansichten button {
+  background: transparent; color: var(--leise); font-weight: 500; padding: 7px 12px;
+}
+.ansichten button:hover { background: var(--grau); color: var(--text); }
+.ansichten button.aktiv { background: var(--blau); color: #fff; }
+header .wer { display: flex; align-items: center; gap: 10px; }
+header .wer .email { white-space: nowrap; }
+@media (max-width: 700px) {
+  header .innen { flex-wrap: wrap; }
+  header .wer { margin-left: 0; width: 100%; justify-content: space-between; }
+}
+
+/* Typ-Marke für Objekte */
+.marke {
+  font-size: .72rem; font-weight: 700; border-radius: 4px; padding: 2px 7px;
+  background: #e8f1fa; color: var(--blau-dunkel); white-space: nowrap;
+}
+.marke.mietwohnung { background: #eef6ea; color: #3c6e22; }
+
+td.knoepfe { white-space: nowrap; }
+td.knoepfe button { margin-left: 4px; }
