@@ -46,6 +46,9 @@ async function start() {
 // Meldung aus hook_nur_hinterlegte (supabase/schema.sql)
 const NICHT_HINTERLEGT = 'Anmeldung nicht möglich.';
 
+// Name, @, Domain mit Endung (z. B. .ch). Fängt Tippfehler ab, ohne etwas zu verraten.
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i;
+
 function ladeTurnstile() {
   return new Promise((fertig, fehler) => {
     if (window.turnstile) return fertig();
@@ -78,6 +81,11 @@ function zeigeLogin() {
   const form = el('form', {
     onsubmit: async (e) => {
       e.preventDefault();
+      if (!EMAIL_FORMAT.test(email.value.trim())) {
+        zeigeMeldung('fehler', 'Bitte eine vollständige E-Mail-Adresse eingeben, z. B. name@beispiel.ch.');
+        email.focus();
+        return;
+      }
       knopf.disabled = true;
       const { error } = await sb.auth.signInWithOtp({
         email: email.value.trim(),
@@ -100,7 +108,7 @@ function zeigeLogin() {
     el('h2', {}, 'Anmelden'),
     el('p', {}, 'Ihre Belege – jederzeit abrufbar.'),
     form,
-    el('p', { class: 'hinweis' }, 'Sie erhalten einen Link per E-Mail. Ein Passwort ist nicht nötig. Verwenden Sie die Adresse, die bei der Verwaltung hinterlegt ist.')));
+    el('p', { class: 'hinweis' }, 'Sie erhalten einen Link per E-Mail. Ein Passwort ist nicht nötig. Verwenden Sie die Adresse, die bei der Verwaltung hinterlegt ist. Keine Mail erhalten? Prüfen Sie die Schreibweise und den Spam-Ordner, oder wenden Sie sich an die Verwaltung.')));
 
   if (TURNSTILE_SITE_KEY) {
     knopf.disabled = true;
