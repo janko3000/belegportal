@@ -30,6 +30,11 @@ create table if not exists public.objekt (
   erstellt timestamptz not null default now()
 );
 
+-- Eine Mietwohnung kann in einer STWEG liegen. Ihr Verwalter darf dann
+-- die Belege dieser STWEG lesen (wie ein Eigentümer), Mieter nicht.
+alter table public.objekt add column if not exists
+  stweg_id bigint references public.objekt(id) on delete set null;
+
 create table if not exists public.person (
   id       bigint generated always as identity primary key,
   name     text,
@@ -69,14 +74,6 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from public.person where id = p_person and lower(email) = public.meine_email())
 $$;
 
--- Habe ich irgendeine aktive Rolle bei diesem Objekt (oder bin Admin)?
-create or replace function public.ist_beteiligt(p_objekt bigint)
-returns boolean language sql stable security definer set search_path = public as $$
-  select public.ist_admin() or exists (
-    select 1 from public.zuordnung z join public.person p on p.id = z.person_id
-    where z.objekt_id = p_objekt and z.aktiv and lower(p.email) = public.meine_email())
-$$;
-
 -- Bin ich aktiver Verwalter dieses Objekts?
 create or replace function public.ist_verwalter(p_objekt bigint)
 returns boolean language sql stable security definer set search_path = public as $$
@@ -86,11 +83,28 @@ returns boolean language sql stable security definer set search_path = public as
       and lower(p.email) = public.meine_email())
 $$;
 
+-- Habe ich Einsicht in diese STWEG, weil ich eine Mietwohnung darin verwalte?
+create or replace function public.hat_einsicht(p_stweg bigint)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.objekt w
+    where w.stweg_id = p_stweg and w.typ = 'mietwohnung' and public.ist_verwalter(w.id))
+$$;
+
+-- Habe ich irgendeine aktive Rolle bei diesem Objekt (oder bin Admin)?
+create or replace function public.ist_beteiligt(p_objekt bigint)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.ist_admin() or public.hat_einsicht(p_objekt) or exists (
+    select 1 from public.zuordnung z join public.person p on p.id = z.person_id
+    where z.objekt_id = p_objekt and z.aktiv and lower(p.email) = public.meine_email())
+$$;
+
 -- Darf ich Dokumente dieses Objekts aus diesem Geschäftsjahr sehen?
 -- Mieter nur für Jahre ihrer Mietzeit (von/bis), alle anderen Rollen immer.
+-- Verwalter einer Mietwohnung lesen zusätzlich die Belege ihrer STWEG.
 create or replace function public.darf_lesen(p_objekt bigint, p_jahr int)
 returns boolean language sql stable security definer set search_path = public as $$
-  select public.ist_admin() or exists (
+  select public.ist_admin() or public.hat_einsicht(p_objekt) or exists (
     select 1 from public.zuordnung z join public.person p on p.id = z.person_id
     where z.objekt_id = p_objekt and z.aktiv and lower(p.email) = public.meine_email()
       and (z.rolle in ('verwalter', 'eigentuemer')
@@ -99,13 +113,43 @@ returns boolean language sql stable security definer set search_path = public as
                and (z.bis is null or p_jahr <= extract(year from z.bis)::int))))
 $$;
 
--- Sehe ich diese Person? (Admin, ich selbst, oder Verwalter eines ihrer Objekte)
+-- Sieht der STWEG-Verwalter diese Zuordnung? Ja, wenn es der Verwalter
+-- einer Mietwohnung in seiner STWEG ist (er hat ja Einsicht in die Belege).
+create or replace function public.sieht_einsicht(p_objekt bigint, p_rolle text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select p_rolle = 'verwalter' and exists (
+    select 1 from public.objekt w
+    where w.id = p_objekt and w.stweg_id is not null and public.ist_verwalter(w.stweg_id))
+$$;
+
+-- Sehe ich diese Person? (Admin, ich selbst, Verwalter eines ihrer Objekte,
+-- oder STWEG-Verwalter, wenn sie eine Wohnung in seiner STWEG verwaltet)
 create or replace function public.sieht_person(p_person bigint)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.ist_admin() or public.ist_ich(p_person) or exists (
     select 1 from public.zuordnung z
-    where z.person_id = p_person and public.ist_verwalter(z.objekt_id))
+    where z.person_id = p_person
+      and (public.ist_verwalter(z.objekt_id) or public.sieht_einsicht(z.objekt_id, z.rolle)))
 $$;
+
+-- Eine Mietwohnung darf nur mit einer STWEG verknüpft werden
+create or replace function public.pruefe_stweg_verknuepfung()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.stweg_id is not null then
+    if new.typ <> 'mietwohnung' then
+      raise exception 'Nur Mietwohnungen können in einer STWEG liegen.';
+    end if;
+    if not exists (select 1 from public.objekt where id = new.stweg_id and typ = 'stweg') then
+      raise exception 'Eine Mietwohnung kann nur mit einer STWEG verknüpft werden.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists objekt_stweg_pruefen on public.objekt;
+create trigger objekt_stweg_pruefen before insert or update on public.objekt
+  for each row execute function public.pruefe_stweg_verknuepfung();
 
 -- ---------- Dokumente ---------------------------------------
 
@@ -153,7 +197,7 @@ create policy "admin selbst" on public.admin for select to authenticated
 drop policy if exists "objekt lesen" on public.objekt;
 drop policy if exists "objekt admin" on public.objekt;
 create policy "objekt lesen" on public.objekt for select to authenticated
-  using (public.ist_beteiligt(id));
+  using (public.ist_beteiligt(id) or (stweg_id is not null and public.ist_verwalter(stweg_id)));
 create policy "objekt admin" on public.objekt for all to authenticated
   using (public.ist_admin()) with check (public.ist_admin());
 
@@ -167,7 +211,8 @@ create policy "person admin" on public.person for all to authenticated
 drop policy if exists "zuordnung lesen" on public.zuordnung;
 drop policy if exists "zuordnung admin" on public.zuordnung;
 create policy "zuordnung lesen" on public.zuordnung for select to authenticated
-  using (public.ist_admin() or public.ist_ich(person_id) or public.ist_verwalter(objekt_id));
+  using (public.ist_admin() or public.ist_ich(person_id) or public.ist_verwalter(objekt_id)
+         or public.sieht_einsicht(objekt_id, rolle));
 create policy "zuordnung admin" on public.zuordnung for all to authenticated
   using (public.ist_admin()) with check (public.ist_admin());
 

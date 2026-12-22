@@ -2,7 +2,7 @@
 
 Ein kleines Portal, in dem Verwalter Belege für ihre Objekte hochladen und Eigentümer bzw. Mieter genau die Belege sehen, die sie betreffen. Objekte sind STWEGs oder Mietwohnungen.
 
-Was das Portal können soll und wie die Rechte geregelt sind, steht in **[KONZEPT.md](KONZEPT.md)**.
+Was das Portal können soll und wie die Rechte geregelt sind (auch die Einsicht von Mietverwaltern in die STWEG), steht in **[KONZEPT.md](KONZEPT.md)**.
 
 ## Kurz erklärt
 
@@ -27,6 +27,16 @@ Oben rechts erscheinen nur die Ansichten, die zur angemeldeten Person passen.
 | `config.js` | Supabase-Adresse, öffentlicher Schlüssel, Helfer |
 | `style.css` | Aussehen |
 | `supabase/schema.sql` | Tabellen, Zugriffsregeln, Dateiablage |
+
+## Updates für bestehende Installationen
+
+Neue Installationen brauchen nur `supabase/schema.sql`. Wer schon eine Datenbank hat, führt im **SQL Editor** die Update-Skripte aus, die neu dazugekommen sind:
+
+| Skript | Was es macht |
+|---|---|
+| `supabase/update-3-stweg-verknuepfung.sql` | Mietwohnung kann in einer STWEG liegen, ihr Verwalter liest die STWEG-Belege mit |
+
+Die Skripte löschen keine Daten und dürfen mehrfach ausgeführt werden.
 
 ## Einrichten
 

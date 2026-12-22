@@ -36,11 +36,23 @@ Nach dem Auszug behält der Mieter den Zugriff auf seine Jahre, bis der Admin di
 
 Für Eigentümer und Verwalter gilt keine Einschränkung nach Jahren. Ein Eigentümerwechsel wird durch Deaktivieren des alten Eigentümers abgebildet.
 
+## Mietwohnung in einer STWEG (Einsicht für den Mietverwalter)
+
+Eine Mietwohnung kann optional mit der STWEG verknüpft werden, in der sie liegt («liegt in STWEG …» im Admin).
+
+- Die **Verwalter dieser Mietwohnung** dürfen dann die Belege der STWEG lesen, so wie ein Eigentümer. Sie sehen sie unter «Meine Dokumente» mit dem Hinweis «Einsicht als Verwalter von …».
+- Hochladen oder löschen können sie in der STWEG nichts.
+- **Mieter** sehen die STWEG-Belege nicht. Der Mietverwalter bereitet auf, was sie brauchen (z. B. die Nebenkostenabrechnung), und lädt es bei der Mietwohnung hoch.
+- Der **STWEG-Verwalter** sieht unter «Wer hat Zugriff», wer über welche Wohnung Einsicht hat.
+- Wird der Mietverwalter deaktiviert oder entfernt, oder die Verknüpfung gelöst, endet die Einsicht sofort.
+
+Typischer Fall: Ein Eigentümer vermietet seine Wohnung und lässt sie von einem Mietverwalter betreuen. Der Eigentümer ist Eigentümer der STWEG, der Mietverwalter ist Verwalter der verknüpften Mietwohnung.
+
 ## Datenmodell
 
 | Tabelle | Inhalt |
 |---|---|
-| `objekt` | Typ (`stweg` oder `mietwohnung`), Name |
+| `objekt` | Typ (`stweg` oder `mietwohnung`), Name, bei Mietwohnungen optional die STWEG, in der sie liegt |
 | `person` | Name, E-Mail (eindeutig) |
 | `zuordnung` | Person, Objekt, Rolle (`verwalter`, `eigentuemer`, `mieter`), von, bis, aktiv |
 | `dokument` | Objekt, Geschäftsjahr, Bezeichnung, Nummer, Dateipfad, hochgeladen am und von |
@@ -53,7 +65,7 @@ Dateien liegen im privaten Speicher `dokumente` unter `<objekt>/<jahr>/<zufallsn
 Die Regeln stehen in der Datenbank (Row Level Security), nicht in der Webseite.
 
 - **Objekt sehen:** Admin, oder aktive Zuordnung mit beliebiger Rolle.
-- **Dokument sehen und herunterladen:** Admin, aktiver Verwalter oder Eigentümer des Objekts, oder aktiver Mieter, wenn das Geschäftsjahr in seiner Mietzeit liegt.
+- **Dokument sehen und herunterladen:** Admin, aktiver Verwalter oder Eigentümer des Objekts, aktiver Mieter, wenn das Geschäftsjahr in seiner Mietzeit liegt, oder aktiver Verwalter einer Mietwohnung, die in dieser STWEG liegt.
 - **Dokument hochladen und löschen:** Admin, oder aktiver Verwalter des Objekts.
 - **Zuordnungen und Personen sehen:** Admin; jeder seine eigenen; Verwalter die seiner Objekte.
 - **Objekte, Personen und Zuordnungen ändern:** nur Admin.
@@ -69,6 +81,7 @@ Eine Seite mit bis zu drei Ansichten. Oben rechts erscheinen nur die Knöpfe, di
 ## Später
 
 - Zusätzliche Angaben zum Objekt: Adresse, bei STWEG die Wertquote usw.
+- Knopf «an Mietwohnung weitergeben»: STWEG-Beleg direkt in die Mietwohnung kopieren.
 - Persönliche Dokumente für einzelne Personen (z. B. Einzahlungsscheine, Mietvertrag).
 - Kategorien für Dokumente.
 - Verwalter dürfen selbst Mieter oder Eigentümer erfassen.

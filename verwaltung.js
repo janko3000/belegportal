@@ -151,22 +151,54 @@ async function zeichneVerwaltDokumente(ziel) {
 // ---------- Wer hat Zugriff (nur lesen) ---------------------
 
 async function zeichneZugriff(ziel) {
-  const { data, error } = await sb.from('zuordnung')
-    .select('id, rolle, von, bis, aktiv, person:person_id (name, email)')
-    .eq('objekt_id', verw.objektId);
-  if (error) throw error;
+  const [zu, ob] = await Promise.all([
+    sb.from('zuordnung').select('id, rolle, von, bis, aktiv, person:person_id (name, email)').eq('objekt_id', verw.objektId),
+    sb.from('objekt').select('id, typ, name, stweg_id').eq('id', verw.objektId).maybeSingle()
+  ]);
+  pruefe(zu); pruefe(ob);
+  const data = zu.data, objekt = ob.data;
   const reihenfolge = { verwalter: 0, eigentuemer: 1, mieter: 2 };
   data.sort((a, b) => reihenfolge[a.rolle] - reihenfolge[b.rolle] || (a.person?.name || '').localeCompare(b.person?.name || ''));
 
-  ziel.replaceChildren(el('div', { class: 'karte' },
+  const zeile = (z, zusatz) => el('li', { class: z.aktiv ? '' : 'inaktiv' },
+    el('span', { class: 'name' }, z.person?.name || '–', el('br'),
+      el('span', { class: 'klein-text' }, z.person?.email || '')),
+    el('span', { class: 'klein-text' }, zusatz || ROLLEN[z.rolle],
+      (z.von || z.bis) ? ` · ${datum(z.von) || '…'} – ${datum(z.bis) || 'offen'}` : '',
+      z.aktiv ? '' : ' · inaktiv'));
+
+  const teile = [
     el('h2', {}, 'Wer hat Zugriff'),
-    el('ul', { class: 'liste' }, data.length ? data.map(z => el('li', { class: z.aktiv ? '' : 'inaktiv' },
-      el('span', { class: 'name' }, z.person?.name || '–', el('br'),
-        el('span', { class: 'klein-text' }, z.person?.email || '')),
-      el('span', { class: 'klein-text' }, ROLLEN[z.rolle],
-        (z.von || z.bis) ? ` · ${datum(z.von) || '…'} – ${datum(z.bis) || 'offen'}` : '',
-        z.aktiv ? '' : ' · inaktiv'))) : el('li', { class: 'klein-text' }, 'Noch niemand zugeordnet.')),
-    el('p', { class: 'hinweis' }, ich.admin
-      ? 'Zuordnungen änderst du in der Ansicht «Admin».'
-      : 'Änderungen an Zugriffen macht der Admin.')));
+    el('ul', { class: 'liste' }, data.length ? data.map(z => zeile(z))
+      : el('li', { class: 'klein-text' }, 'Noch niemand zugeordnet.'))
+  ];
+
+  // STWEG: Verwalter von Mietwohnungen darin haben Einsicht in die Belege
+  if (objekt?.typ === 'stweg') {
+    const { data: wohnungen, error } = await sb.from('objekt').select('id, name').eq('stweg_id', objekt.id);
+    if (error) throw error;
+    if (wohnungen.length) {
+      const { data: mv, error: e2 } = await sb.from('zuordnung')
+        .select('id, objekt_id, rolle, von, bis, aktiv, person:person_id (name, email)')
+        .in('objekt_id', wohnungen.map(w => w.id)).eq('rolle', 'verwalter');
+      if (e2) throw e2;
+      teile.push(
+        el('h2', { style: 'margin-top:20px' }, 'Einsicht über Mietwohnungen'),
+        el('ul', { class: 'liste' }, mv.length
+          ? mv.map(z => zeile(z, `Verwalter von ${wohnungen.find(w => w.id === z.objekt_id)?.name || 'Mietwohnung'} · nur lesen`))
+          : el('li', { class: 'klein-text' }, `${wohnungen.length} verknüpfte Mietwohnung(en), noch ohne Verwalter.`)));
+    }
+  }
+
+  // Mietwohnung in einer STWEG: Hinweis auf die Einsicht
+  if (objekt?.typ === 'mietwohnung' && objekt.stweg_id) {
+    const { data: stweg } = await sb.from('objekt').select('name').eq('id', objekt.stweg_id).maybeSingle();
+    teile.push(el('p', { class: 'hinweis' },
+      `Diese Wohnung liegt in ${stweg?.name || 'einer STWEG'}. Ihre Verwalter sehen unter «Meine Dokumente» auch die Belege der STWEG. Mieter sehen sie nicht.`));
+  }
+
+  teile.push(el('p', { class: 'hinweis' }, ich.admin
+    ? 'Zuordnungen änderst du in der Ansicht «Admin».'
+    : 'Änderungen an Zugriffen macht der Admin.'));
+  ziel.replaceChildren(el('div', { class: 'karte' }, ...teile));
 }

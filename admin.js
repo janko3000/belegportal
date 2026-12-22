@@ -6,7 +6,7 @@ const adm = { objektId: null };
 
 async function zeigeAdmin(ziel) {
   const [o, p] = await Promise.all([
-    sb.from('objekt').select('id, typ, name'),
+    sb.from('objekt').select('id, typ, name, stweg_id'),
     sb.from('person').select('id, name, email')
   ]);
   pruefe(o); pruefe(p);
@@ -36,6 +36,7 @@ function objekteKarte(objekte, neu) {
     el('ul', { class: 'liste' }, objekte.length ? objekte.map(o => el('li', {},
       el('span', { class: 'marke ' + o.typ }, TYPEN[o.typ]),
       el('span', { class: 'name' }, o.name),
+      o.typ === 'mietwohnung' ? stwegVerknuepfung(o, objekte, info, neu) : null,
       el('button', {
         class: 'zweit klein gefahr',
         onclick: async () => {
@@ -62,6 +63,22 @@ function objekteKarte(objekte, neu) {
       el('div', {}, el('label', {}, 'Name'), name),
       el('button', { type: 'submit' }, 'Hinzufügen'))),
     info);
+}
+
+// Mietwohnung einer STWEG zuordnen: Ihr Verwalter liest dann die STWEG-Belege mit
+function stwegVerknuepfung(wohnung, objekte, info, neu) {
+  const stwegs = objekte.filter(x => x.typ === 'stweg');
+  return el('select', {
+    class: 'klein-auswahl',
+    title: 'Liegt diese Wohnung in einer STWEG? Dann sieht ihr Verwalter auch die Belege der STWEG.',
+    onchange: async e => {
+      const { error } = await sb.from('objekt').update({ stweg_id: e.target.value ? Number(e.target.value) : null }).eq('id', wohnung.id);
+      if (error) return meldung(info, error.message, false);
+      await neu();
+    }
+  },
+  el('option', { value: '' }, 'liegt in keiner STWEG'),
+  stwegs.map(st => el('option', { value: st.id, selected: st.id === wohnung.stweg_id }, `liegt in ${st.name}`)));
 }
 
 // ---------- Personen ----------------------------------------

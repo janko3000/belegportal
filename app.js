@@ -172,18 +172,29 @@ async function ladeRollen() {
   let zuordnungen = [];
   if (person) {
     const { data, error } = await sb.from('zuordnung')
-      .select('rolle, von, bis, objekt:objekt_id (id, typ, name)')
+      .select('rolle, von, bis, objekt:objekt_id (id, typ, name, stweg_id)')
       .eq('person_id', person.id).eq('aktiv', true);
     if (error) throw error;
     zuordnungen = data.filter(z => z.objekt);
   }
   const nachName = (a, b) => a.name.localeCompare(b.name, 'de-CH');
 
-  ich.lese = zuordnungen.filter(z => z.rolle !== 'verwalter')
-    .sort((a, b) => nachName(a.objekt, b.objekt));
+  ich.lese = zuordnungen.filter(z => z.rolle !== 'verwalter');
+
+  // Einsicht: Wer eine Mietwohnung in einer STWEG verwaltet, liest deren Belege mit
+  const ueber = zuordnungen.filter(z => z.rolle === 'verwalter' && z.objekt.stweg_id).map(z => z.objekt);
+  const stwegIds = [...new Set(ueber.map(w => w.stweg_id))].filter(id => !ich.lese.some(z => z.objekt.id === id));
+  if (stwegIds.length) {
+    const { data, error } = await sb.from('objekt').select('id, typ, name').in('id', stwegIds);
+    if (error) throw error;
+    for (const stweg of data) {
+      ich.lese.push({ rolle: 'einsicht', objekt: stweg, ueber: ueber.filter(w => w.stweg_id === stweg.id) });
+    }
+  }
+  ich.lese.sort((a, b) => nachName(a.objekt, b.objekt));
 
   if (ich.admin) {
-    const { data, error } = await sb.from('objekt').select('id, typ, name');
+    const { data, error } = await sb.from('objekt').select('id, typ, name, stweg_id');
     if (error) throw error;
     ich.verwaltet = data.sort(nachName);
   } else {
