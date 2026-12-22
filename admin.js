@@ -145,7 +145,7 @@ async function zeichneZuordnungen(ziel, objekte, personen, neu) {
 
   // Rollen passend zum Objekttyp
   const rollen = objekt.typ === 'stweg' ? ['eigentuemer', 'verwalter'] : ['mieter', 'eigentuemer', 'verwalter'];
-  const rolle = el('select', {}, rollen.map(r => el('option', { value: r }, ROLLEN[r])));
+  const rolle = el('select', {}, rollen.map(r => el('option', { value: r }, rolleName(r, objekt.typ))));
   const person = el('select', { required: true },
     el('option', { value: '' }, '– Person wählen –'),
     personen.map(p => el('option', { value: p.id }, p.name ? `${p.name} (${p.email})` : p.email)));
@@ -162,7 +162,7 @@ async function zeichneZuordnungen(ziel, objekte, personen, neu) {
         const p = personVon(z.person_id);
         return el('tr', { class: z.aktiv ? '' : 'inaktiv' },
           el('td', {}, p?.name || '–', el('br'), el('span', { class: 'klein-text' }, p?.email || '')),
-          el('td', {}, ROLLEN[z.rolle], z.aktiv ? '' : el('span', { class: 'klein-text' }, ' · inaktiv')),
+          el('td', {}, rolleName(z.rolle, objekt.typ), z.aktiv ? '' : el('span', { class: 'klein-text' }, ' · inaktiv')),
           el('td', {}, el('input', { type: 'date', value: z.von || '', onchange: e => aendern(z.id, { von: e.target.value || null }) })),
           el('td', {}, el('input', { type: 'date', value: z.bis || '', onchange: e => aendern(z.id, { bis: e.target.value || null }) })),
           el('td', { class: 'knoepfe' },

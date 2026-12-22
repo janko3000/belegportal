@@ -54,6 +54,10 @@ function dokSortierung(a, b) {
 
 const TYPEN = { stweg: 'STWEG', mietwohnung: 'Mietwohnung' };
 const ROLLEN = { verwalter: 'Verwalter', eigentuemer: 'Eigentümer', mieter: 'Mieter' };
+// In einer STWEG gehört jedem nur seine Wohnung, darum dort «Stockwerkeigentümer»
+function rolleName(rolle, typ) {
+  return rolle === 'eigentuemer' && typ === 'stweg' ? 'Stockwerkeigentümer' : ROLLEN[rolle];
+}
 const BUCKET = 'dokumente';
 
 async function meldeAb() {

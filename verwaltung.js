@@ -163,7 +163,7 @@ async function zeichneZugriff(ziel) {
   const zeile = (z, zusatz) => el('li', { class: z.aktiv ? '' : 'inaktiv' },
     el('span', { class: 'name' }, z.person?.name || '–', el('br'),
       el('span', { class: 'klein-text' }, z.person?.email || '')),
-    el('span', { class: 'klein-text' }, zusatz || ROLLEN[z.rolle],
+    el('span', { class: 'klein-text' }, zusatz || rolleName(z.rolle, objekt?.typ),
       (z.von || z.bis) ? ` · ${datum(z.von) || '…'} – ${datum(z.bis) || 'offen'}` : '',
       z.aktiv ? '' : ' · inaktiv'));
 

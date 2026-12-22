@@ -3,10 +3,9 @@
 // Welche Jahre ein Mieter sieht, entscheidet die Datenbank (Mietzeit).
 // ============================================================
 
-// Als was sehe ich dieses Objekt?
+// Rolle nur bei Wohnungen anzeigen: Die STWEG gehört niemandem allein
 function rolleText(z) {
-  return z.rolle === 'wohnungsverwalter'
-    ? `Verwalter von ${z.wohnungen.map(w => w.name).join(' und ')}` : ROLLEN[z.rolle];
+  return z.objekt.typ === 'stweg' ? '' : ` · ${ROLLEN[z.rolle]}`;
 }
 
 const lesen = { objektId: null, jahr: null, jahre: [], dokumente: [] };
@@ -46,12 +45,12 @@ function zeichneDokumente(ziel) {
     karten.push(el('div', { class: 'karte' }, el('h2', {}, 'Objekt'),
       el('select', { onchange: e => neu(async () => { lesen.objektId = Number(e.target.value); await ladeJahre(); }) },
         ich.lese.map(z => el('option', { value: z.objekt.id, selected: z.objekt.id === lesen.objektId },
-          `${z.objekt.name} · ${rolleText(z)}`)))));
+          z.objekt.name + rolleText(z))))));
   }
 
   const mietzeit = zuordnung.rolle === 'mieter' && (zuordnung.von || zuordnung.bis)
     ? ` · Mietzeit ${datum(zuordnung.von) || '…'} bis ${datum(zuordnung.bis) || 'heute'}`
-    : ` · ${rolleText(zuordnung)}`;
+    : rolleText(zuordnung);
   const karte = el('div', { class: 'karte' },
     el('h2', {}, 'Belege'),
     el('p', {}, el('strong', {}, objekt.name), ` · ${TYPEN[objekt.typ]}`, el('span', { class: 'hinweis' }, mietzeit)));
