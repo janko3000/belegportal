@@ -1,6 +1,6 @@
 // ============================================================
 // Ansicht "Verwaltung": Belege der eigenen Objekte hochladen und pflegen
-// Für Verwalter (nur ihre Objekte) und Admin (alle Objekte)
+// Für Verwalter und Wohnungseigentümer (nur ihre Objekte) und Admin (alle Objekte)
 // ============================================================
 
 const verw = { objektId: null, jahr: new Date().getFullYear() };
@@ -173,20 +173,20 @@ async function zeichneZugriff(ziel) {
       : el('li', { class: 'klein-text' }, 'Noch niemand zugeordnet.'))
   ];
 
-  // STWEG: Verwalter von Mietwohnungen darin haben Einsicht in die Belege
+  // STWEG: Verwalter und Eigentümer von Wohnungen darin haben Einsicht in die Belege
   if (objekt?.typ === 'stweg') {
     const { data: wohnungen, error } = await sb.from('objekt').select('id, name').eq('stweg_id', objekt.id);
     if (error) throw error;
     if (wohnungen.length) {
       const { data: mv, error: e2 } = await sb.from('zuordnung')
         .select('id, objekt_id, rolle, von, bis, aktiv, person:person_id (name, email)')
-        .in('objekt_id', wohnungen.map(w => w.id)).eq('rolle', 'verwalter');
+        .in('objekt_id', wohnungen.map(w => w.id)).in('rolle', ['eigentuemer', 'verwalter']);
       if (e2) throw e2;
       teile.push(
         el('h2', { style: 'margin-top:20px' }, 'Einsicht über Mietwohnungen'),
         el('ul', { class: 'liste' }, mv.length
-          ? mv.map(z => zeile(z, `Verwalter von ${wohnungen.find(w => w.id === z.objekt_id)?.name || 'Mietwohnung'} · nur lesen`))
-          : el('li', { class: 'klein-text' }, `${wohnungen.length} verknüpfte Mietwohnung(en), noch ohne Verwalter.`)));
+          ? mv.map(z => zeile(z, `${ROLLEN[z.rolle]} von ${wohnungen.find(w => w.id === z.objekt_id)?.name || 'Mietwohnung'} · nur lesen`))
+          : el('li', { class: 'klein-text' }, `${wohnungen.length} verknüpfte Mietwohnung(en), noch ohne Eigentümer oder Verwalter.`)));
     }
   }
 
@@ -194,7 +194,7 @@ async function zeichneZugriff(ziel) {
   if (objekt?.typ === 'mietwohnung' && objekt.stweg_id) {
     const { data: stweg } = await sb.from('objekt').select('name').eq('id', objekt.stweg_id).maybeSingle();
     teile.push(el('p', { class: 'hinweis' },
-      `Diese Wohnung liegt in ${stweg?.name || 'einer STWEG'}. Ihre Verwalter sehen unter «Meine Dokumente» auch die Belege der STWEG. Mieter sehen sie nicht.`));
+      `Diese Wohnung liegt in ${stweg?.name || 'einer STWEG'}. Ihre Eigentümer und Verwalter sehen unter «Meine Dokumente» auch die Belege der STWEG. Mieter sehen sie nicht.`));
   }
 
   teile.push(el('p', { class: 'hinweis' }, ich.admin

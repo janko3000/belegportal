@@ -40,13 +40,13 @@ function zeichneDokumente(ziel) {
     karten.push(el('div', { class: 'karte' }, el('h2', {}, 'Objekt'),
       el('select', { onchange: e => neu(async () => { lesen.objektId = Number(e.target.value); await ladeJahre(); }) },
         ich.lese.map(z => el('option', { value: z.objekt.id, selected: z.objekt.id === lesen.objektId },
-          z.rolle === 'einsicht' ? `${z.objekt.name} · Einsicht (Verwalter ${z.ueber.map(w => w.name).join(', ')})` : `${z.objekt.name} · ${ROLLEN[z.rolle]}`)))));
+          z.rolle === 'einsicht' ? `${z.objekt.name} · Einsicht (über ${z.ueber.map(w => w.name).join(', ')})` : `${z.objekt.name} · ${ROLLEN[z.rolle]}`)))));
   }
 
   const mietzeit = zuordnung.rolle === 'mieter' && (zuordnung.von || zuordnung.bis)
     ? ` · Mietzeit ${datum(zuordnung.von) || '…'} bis ${datum(zuordnung.bis) || 'heute'}`
     : zuordnung.rolle === 'einsicht'
-      ? ` · Einsicht als Verwalter von ${zuordnung.ueber.map(w => w.name).join(', ')}` : '';
+      ? ` · Einsicht über ${zuordnung.ueber.map(w => w.name).join(', ')}` : '';
   const karte = el('div', { class: 'karte' },
     el('h2', {}, 'Belege'),
     el('p', {}, el('strong', {}, objekt.name), ` · ${TYPEN[objekt.typ]}`, el('span', { class: 'hinweis' }, mietzeit)));

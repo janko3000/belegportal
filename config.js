@@ -53,7 +53,7 @@ function dokSortierung(a, b) {
 }
 
 const TYPEN = { stweg: 'STWEG', mietwohnung: 'Mietwohnung' };
-const ROLLEN = { verwalter: 'Verwalter', eigentuemer: 'Eigentümer', mieter: 'Mieter', einsicht: 'Einsicht als Mietverwalter' };
+const ROLLEN = { verwalter: 'Verwalter', eigentuemer: 'Eigentümer', mieter: 'Mieter', einsicht: 'Einsicht über Wohnung' };
 const BUCKET = 'dokumente';
 
 async function meldeAb() {

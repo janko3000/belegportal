@@ -30,8 +30,8 @@ create table if not exists public.objekt (
   erstellt timestamptz not null default now()
 );
 
--- Eine Mietwohnung kann in einer STWEG liegen. Ihr Verwalter darf dann
--- die Belege dieser STWEG lesen (wie ein Eigentümer), Mieter nicht.
+-- Eine Mietwohnung kann in einer STWEG liegen. Ihr Verwalter und ihr Eigentümer
+-- dürfen dann die Belege dieser STWEG lesen, Mieter nicht.
 alter table public.objekt add column if not exists
   stweg_id bigint references public.objekt(id) on delete set null;
 
@@ -74,16 +74,20 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from public.person where id = p_person and lower(email) = public.meine_email())
 $$;
 
--- Bin ich aktiver Verwalter dieses Objekts?
+-- Darf ich dieses Objekt verwalten? Ja als aktiver Verwalter, und bei einer
+-- Wohnung auch als ihr Eigentümer. Eigentümer einer STWEG dürfen nur lesen.
 create or replace function public.ist_verwalter(p_objekt bigint)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (
-    select 1 from public.zuordnung z join public.person p on p.id = z.person_id
-    where z.objekt_id = p_objekt and z.aktiv and z.rolle = 'verwalter'
+    select 1 from public.zuordnung z
+      join public.person p on p.id = z.person_id
+      join public.objekt o on o.id = z.objekt_id
+    where z.objekt_id = p_objekt and z.aktiv
+      and (z.rolle = 'verwalter' or (z.rolle = 'eigentuemer' and o.typ = 'mietwohnung'))
       and lower(p.email) = public.meine_email())
 $$;
 
--- Habe ich Einsicht in diese STWEG, weil ich eine Mietwohnung darin verwalte?
+-- Habe ich Einsicht in diese STWEG, weil ich eine Wohnung darin verwalte oder besitze?
 create or replace function public.hat_einsicht(p_stweg bigint)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (
@@ -101,7 +105,7 @@ $$;
 
 -- Darf ich Dokumente dieses Objekts aus diesem Geschäftsjahr sehen?
 -- Mieter nur für Jahre ihrer Mietzeit (von/bis), alle anderen Rollen immer.
--- Verwalter einer Mietwohnung lesen zusätzlich die Belege ihrer STWEG.
+-- Verwalter und Eigentümer einer Wohnung lesen zusätzlich die Belege ihrer STWEG.
 create or replace function public.darf_lesen(p_objekt bigint, p_jahr int)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.ist_admin() or public.hat_einsicht(p_objekt) or exists (
@@ -113,17 +117,17 @@ returns boolean language sql stable security definer set search_path = public as
                and (z.bis is null or p_jahr <= extract(year from z.bis)::int))))
 $$;
 
--- Sieht der STWEG-Verwalter diese Zuordnung? Ja, wenn es der Verwalter
--- einer Mietwohnung in seiner STWEG ist (er hat ja Einsicht in die Belege).
+-- Sieht der STWEG-Verwalter diese Zuordnung? Ja, wenn es der Verwalter oder
+-- Eigentümer einer Wohnung in seiner STWEG ist (sie haben Einsicht in die Belege).
 create or replace function public.sieht_einsicht(p_objekt bigint, p_rolle text)
 returns boolean language sql stable security definer set search_path = public as $$
-  select p_rolle = 'verwalter' and exists (
+  select p_rolle in ('verwalter', 'eigentuemer') and exists (
     select 1 from public.objekt w
     where w.id = p_objekt and w.stweg_id is not null and public.ist_verwalter(w.stweg_id))
 $$;
 
 -- Sehe ich diese Person? (Admin, ich selbst, Verwalter eines ihrer Objekte,
--- oder STWEG-Verwalter, wenn sie eine Wohnung in seiner STWEG verwaltet)
+-- oder STWEG-Verwalter, wenn sie eine Wohnung in seiner STWEG verwaltet oder besitzt)
 create or replace function public.sieht_person(p_person bigint)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.ist_admin() or public.ist_ich(p_person) or exists (

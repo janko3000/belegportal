@@ -35,6 +35,7 @@ Neue Installationen brauchen nur `supabase/schema.sql`. Wer schon eine Datenbank
 | Skript | Was es macht |
 |---|---|
 | `supabase/update-3-stweg-verknuepfung.sql` | Mietwohnung kann in einer STWEG liegen, ihr Verwalter liest die STWEG-Belege mit |
+| `supabase/update-4-wohnungseigentuemer.sql` | Eigentümer einer Wohnung: gleiche Rechte wie ihr Verwalter |
 
 Die Skripte löschen keine Daten und dürfen mehrfach ausgeführt werden.
 

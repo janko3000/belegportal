@@ -65,12 +65,12 @@ function objekteKarte(objekte, neu) {
     info);
 }
 
-// Mietwohnung einer STWEG zuordnen: Ihr Verwalter liest dann die STWEG-Belege mit
+// Wohnung einer STWEG zuordnen: Eigentümer und Verwalter lesen dann die STWEG-Belege mit
 function stwegVerknuepfung(wohnung, objekte, info, neu) {
   const stwegs = objekte.filter(x => x.typ === 'stweg');
   return el('select', {
     class: 'klein-auswahl',
-    title: 'Liegt diese Wohnung in einer STWEG? Dann sieht ihr Verwalter auch die Belege der STWEG.',
+    title: 'Liegt diese Wohnung in einer STWEG? Dann sehen ihr Eigentümer und ihr Verwalter auch die Belege der STWEG.',
     onchange: async e => {
       const { error } = await sb.from('objekt').update({ stweg_id: e.target.value ? Number(e.target.value) : null }).eq('id', wohnung.id);
       if (error) return meldung(info, error.message, false);
@@ -144,8 +144,8 @@ async function zeichneZuordnungen(ziel, objekte, personen, neu) {
   };
 
   // Rollen passend zum Objekttyp
-  const leserRolle = objekt.typ === 'stweg' ? 'eigentuemer' : 'mieter';
-  const rolle = el('select', {}, [leserRolle, 'verwalter'].map(r => el('option', { value: r }, ROLLEN[r])));
+  const rollen = objekt.typ === 'stweg' ? ['eigentuemer', 'verwalter'] : ['mieter', 'eigentuemer', 'verwalter'];
+  const rolle = el('select', {}, rollen.map(r => el('option', { value: r }, ROLLEN[r])));
   const person = el('select', { required: true },
     el('option', { value: '' }, '– Person wählen –'),
     personen.map(p => el('option', { value: p.id }, p.name ? `${p.name} (${p.email})` : p.email)));
@@ -195,6 +195,6 @@ async function zeichneZuordnungen(ziel, objekte, personen, neu) {
       el('button', { type: 'submit' }, 'Zuordnen'))),
     info,
     el('p', { class: 'hinweis' }, objekt.typ === 'mietwohnung'
-      ? 'Mieter sehen nur Belege der Geschäftsjahre ihrer Mietzeit (von/bis). Ohne Datum sehen sie alle Jahre.'
-      : 'Eigentümer sehen alle Belege der Gemeinschaft. Bei einem Eigentümerwechsel den alten Eigentümer deaktivieren.')));
+      ? 'Mieter sehen nur Belege der Geschäftsjahre ihrer Mietzeit (von/bis). Ohne Datum sehen sie alle Jahre. Eigentümer und Verwalter dürfen Belege hochladen und löschen. Liegt die Wohnung in einer STWEG, lesen sie auch deren Belege.'
+      : 'Eigentümer sehen alle Belege der Gemeinschaft. Wer als Eigentümer oder Verwalter einer verknüpften Wohnung eingetragen ist, sieht sie automatisch und muss hier nicht nochmals erfasst werden. Bei einem Eigentümerwechsel den alten Eigentümer deaktivieren.')));
 }

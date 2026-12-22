@@ -1,6 +1,6 @@
 # Konzept Belegportal
 
-Stand: 21.12.2026. Dieses Dokument beschreibt, was das Portal können soll und wie es aufgebaut ist.
+Stand: 22.12.2026. Dieses Dokument beschreibt, was das Portal können soll und wie es aufgebaut ist.
 
 ## Ziel
 
@@ -8,8 +8,8 @@ Ein Portal, in dem Verwalter Belege für ihre Objekte hochladen und Eigentümer 
 
 Es gibt zwei Arten von Objekten:
 
-- **STWEG:** Eine Stockwerkeigentümergemeinschaft. Alle Eigentümer sehen alle Belege der Gemeinschaft.
-- **Mietwohnung:** Eine einzelne Wohnung. Die Mieter sehen die Belege ihrer Wohnung, aber nur aus ihrer Mietzeit.
+- **STWEG:** Eine Stockwerkeigentümergemeinschaft mit vielen Wohnungen, vielen Eigentümern und einem Verwalter. Alle Eigentümer sehen alle Belege der Gemeinschaft.
+- **Mietwohnung:** Eine einzelne Wohnung mit Eigentümer, Verwalter und Mietern. Sie kann in einer STWEG liegen, muss aber nicht. Die Mieter sehen die Belege ihrer Wohnung, aber nur aus ihrer Mietzeit.
 
 ## Rollen
 
@@ -17,7 +17,8 @@ Es gibt zwei Arten von Objekten:
 |---|---|---|
 | **Admin** | alles | Objekte, Personen und Zuordnungen erfassen. Alles sehen und ändern. |
 | **Verwalter** | zugeordnete Objekte | Belege dieser Objekte hochladen, ansehen und löschen. Sieht, wer Zugriff auf seine Objekte hat (nur lesen). |
-| **Eigentümer** | eine STWEG | Alle Belege der STWEG ansehen und herunterladen. |
+| **Eigentümer einer Wohnung** | eine Mietwohnung | Gleiche Rechte wie der Verwalter dieser Wohnung. |
+| **Eigentümer einer STWEG** | eine STWEG | Alle Belege der STWEG ansehen und herunterladen (nur lesen). |
 | **Mieter** | eine Mietwohnung | Belege der Wohnung aus den Geschäftsjahren seiner Mietzeit ansehen und herunterladen. |
 
 - Eine Person kann mehrere Rollen haben, z. B. Admin und Eigentümer.
@@ -36,17 +37,17 @@ Nach dem Auszug behält der Mieter den Zugriff auf seine Jahre, bis der Admin di
 
 Für Eigentümer und Verwalter gilt keine Einschränkung nach Jahren. Ein Eigentümerwechsel wird durch Deaktivieren des alten Eigentümers abgebildet.
 
-## Mietwohnung in einer STWEG (Einsicht für den Mietverwalter)
+## Mietwohnung in einer STWEG (Einsicht für Eigentümer und Mietverwalter)
 
 Eine Mietwohnung kann optional mit der STWEG verknüpft werden, in der sie liegt («liegt in STWEG …» im Admin).
 
-- Die **Verwalter dieser Mietwohnung** dürfen dann die Belege der STWEG lesen, so wie ein Eigentümer. Sie sehen sie unter «Meine Dokumente» mit dem Hinweis «Einsicht als Verwalter von …».
+- Die **Eigentümer und Verwalter dieser Wohnung** dürfen dann die Belege der STWEG lesen. Sie sehen sie unter «Meine Dokumente» mit dem Hinweis «Einsicht über …».
 - Hochladen oder löschen können sie in der STWEG nichts.
 - **Mieter** sehen die STWEG-Belege nicht. Der Mietverwalter bereitet auf, was sie brauchen (z. B. die Nebenkostenabrechnung), und lädt es bei der Mietwohnung hoch.
 - Der **STWEG-Verwalter** sieht unter «Wer hat Zugriff», wer über welche Wohnung Einsicht hat.
-- Wird der Mietverwalter deaktiviert oder entfernt, oder die Verknüpfung gelöst, endet die Einsicht sofort.
+- Wird der Eigentümer oder Mietverwalter deaktiviert oder entfernt, oder die Verknüpfung gelöst, endet die Einsicht sofort.
 
-Typischer Fall: Ein Eigentümer vermietet seine Wohnung und lässt sie von einem Mietverwalter betreuen. Der Eigentümer ist Eigentümer der STWEG, der Mietverwalter ist Verwalter der verknüpften Mietwohnung.
+Typischer Fall: Ein Eigentümer vermietet seine Wohnung und lässt sie von einem Mietverwalter betreuen. Beide werden bei der verknüpften Wohnung eingetragen, einer als Eigentümer, einer als Verwalter. Bei der STWEG selbst trägt man nur Eigentümer ein, deren Wohnung nicht im Portal erfasst ist.
 
 ## Datenmodell
 
@@ -65,9 +66,9 @@ Dateien liegen im privaten Speicher `dokumente` unter `<objekt>/<jahr>/<zufallsn
 Die Regeln stehen in der Datenbank (Row Level Security), nicht in der Webseite.
 
 - **Objekt sehen:** Admin, oder aktive Zuordnung mit beliebiger Rolle.
-- **Dokument sehen und herunterladen:** Admin, aktiver Verwalter oder Eigentümer des Objekts, aktiver Mieter, wenn das Geschäftsjahr in seiner Mietzeit liegt, oder aktiver Verwalter einer Mietwohnung, die in dieser STWEG liegt.
-- **Dokument hochladen und löschen:** Admin, oder aktiver Verwalter des Objekts.
-- **Zuordnungen und Personen sehen:** Admin; jeder seine eigenen; Verwalter die seiner Objekte.
+- **Dokument sehen und herunterladen:** Admin, aktiver Verwalter oder Eigentümer des Objekts, aktiver Mieter, wenn das Geschäftsjahr in seiner Mietzeit liegt, oder aktiver Eigentümer oder Verwalter einer Wohnung, die in dieser STWEG liegt.
+- **Dokument hochladen und löschen:** Admin, aktiver Verwalter des Objekts, oder aktiver Eigentümer der Wohnung.
+- **Zuordnungen und Personen sehen:** Admin; jeder seine eigenen; Verwalter und Wohnungseigentümer die ihrer Objekte.
 - **Objekte, Personen und Zuordnungen ändern:** nur Admin.
 
 ## Oberfläche
@@ -75,7 +76,7 @@ Die Regeln stehen in der Datenbank (Row Level Security), nicht in der Webseite.
 Eine Seite mit bis zu drei Ansichten. Oben rechts erscheinen nur die Knöpfe, die zur angemeldeten Person passen.
 
 - **Meine Dokumente** (Eigentümer, Mieter): Objekt wählen, Geschäftsjahr wählen, Belege einzeln herunterladen, alle zusammen «als ein PDF» mit Inhaltsverzeichnis oder «als ZIP» mit den einzelnen Dateien.
-- **Verwaltung** (Verwalter, Admin): Objekt wählen, Belege per Drag-and-drop hochladen (Bezeichnung und Nummer aus dem Dateinamen), Belege ansehen und löschen, Liste der Personen mit Zugriff.
+- **Verwaltung** (Verwalter, Wohnungseigentümer, Admin): Objekt wählen, Belege per Drag-and-drop hochladen (Bezeichnung und Nummer aus dem Dateinamen), Belege ansehen und löschen, Liste der Personen mit Zugriff.
 - **Admin** (nur Admin): Objekte, Personen und Zuordnungen erfassen, Zuordnungen aktivieren, deaktivieren und mit Datum versehen.
 
 ## Später

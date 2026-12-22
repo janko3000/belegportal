@@ -179,10 +179,16 @@ async function ladeRollen() {
   }
   const nachName = (a, b) => a.name.localeCompare(b.name, 'de-CH');
 
-  ich.lese = zuordnungen.filter(z => z.rolle !== 'verwalter');
+  // Eigentümer einer Wohnung dürfen dort dasselbe wie ihr Verwalter
+  const darfVerwalten = z => z.rolle === 'verwalter' || (z.rolle === 'eigentuemer' && z.objekt.typ === 'mietwohnung');
+  const eindeutig = objekte => [...new Map(objekte.map(o => [o.id, o])).values()];
 
-  // Einsicht: Wer eine Mietwohnung in einer STWEG verwaltet, liest deren Belege mit
-  const ueber = zuordnungen.filter(z => z.rolle === 'verwalter' && z.objekt.stweg_id).map(z => z.objekt);
+  // Je Objekt ein Eintrag: Wer Eigentümer und Mieter ist, erscheint als Eigentümer
+  ich.lese = [...zuordnungen.filter(z => z.rolle === 'eigentuemer'), ...zuordnungen.filter(z => z.rolle === 'mieter')]
+    .filter((z, i, alle) => alle.findIndex(x => x.objekt.id === z.objekt.id) === i);
+
+  // Einsicht: Wer eine Wohnung in einer STWEG verwaltet oder besitzt, liest deren Belege mit
+  const ueber = eindeutig(zuordnungen.filter(z => darfVerwalten(z) && z.objekt.stweg_id).map(z => z.objekt));
   const stwegIds = [...new Set(ueber.map(w => w.stweg_id))].filter(id => !ich.lese.some(z => z.objekt.id === id));
   if (stwegIds.length) {
     const { data, error } = await sb.from('objekt').select('id, typ, name').in('id', stwegIds);
@@ -198,7 +204,7 @@ async function ladeRollen() {
     if (error) throw error;
     ich.verwaltet = data.sort(nachName);
   } else {
-    ich.verwaltet = zuordnungen.filter(z => z.rolle === 'verwalter').map(z => z.objekt).sort(nachName);
+    ich.verwaltet = eindeutig(zuordnungen.filter(darfVerwalten).map(z => z.objekt)).sort(nachName);
   }
 }
 
