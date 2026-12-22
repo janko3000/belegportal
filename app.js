@@ -194,7 +194,10 @@ async function ladeRollen() {
     const { data, error } = await sb.from('objekt').select('id, typ, name').in('id', stwegIds);
     if (error) throw error;
     for (const stweg of data) {
-      ich.lese.push({ rolle: 'einsicht', objekt: stweg, ueber: ueber.filter(w => w.stweg_id === stweg.id) });
+      const wohnungen = ueber.filter(w => w.stweg_id === stweg.id);
+      const eigene = zuordnungen.some(z => z.rolle === 'eigentuemer' && wohnungen.some(w => w.id === z.objekt.id));
+      // Wem eine Wohnung in der STWEG gehört, der ist auch dort Eigentümer
+      ich.lese.push(eigene ? { rolle: 'eigentuemer', objekt: stweg } : { rolle: 'wohnungsverwalter', objekt: stweg, wohnungen });
     }
   }
   ich.lese.sort((a, b) => nachName(a.objekt, b.objekt));

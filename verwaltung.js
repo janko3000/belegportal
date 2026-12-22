@@ -183,7 +183,7 @@ async function zeichneZugriff(ziel) {
         .in('objekt_id', wohnungen.map(w => w.id)).in('rolle', ['eigentuemer', 'verwalter']);
       if (e2) throw e2;
       teile.push(
-        el('h2', { style: 'margin-top:20px' }, 'Einsicht über Mietwohnungen'),
+        el('h2', { style: 'margin-top:20px' }, 'Wohnungen in dieser STWEG'),
         el('ul', { class: 'liste' }, mv.length
           ? mv.map(z => zeile(z, `${ROLLEN[z.rolle]} von ${wohnungen.find(w => w.id === z.objekt_id)?.name || 'Mietwohnung'} · nur lesen`))
           : el('li', { class: 'klein-text' }, `${wohnungen.length} verknüpfte Mietwohnung(en), noch ohne Eigentümer oder Verwalter.`)));

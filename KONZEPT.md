@@ -41,7 +41,7 @@ Für Eigentümer und Verwalter gilt keine Einschränkung nach Jahren. Ein Eigent
 
 Eine Mietwohnung kann optional mit der STWEG verknüpft werden, in der sie liegt («liegt in STWEG …» im Admin).
 
-- Die **Eigentümer und Verwalter dieser Wohnung** dürfen dann die Belege der STWEG lesen. Sie sehen sie unter «Meine Dokumente» mit dem Hinweis «Einsicht über …».
+- Die **Eigentümer und Verwalter dieser Wohnung** dürfen dann die Belege der STWEG lesen. Sie sehen sie unter «Meine Dokumente»: der Eigentümer als «Eigentümer», der Verwalter als «Verwalter von [Wohnung]».
 - Hochladen oder löschen können sie in der STWEG nichts.
 - **Mieter** sehen die STWEG-Belege nicht. Der Mietverwalter bereitet auf, was sie brauchen (z. B. die Nebenkostenabrechnung), und lädt es bei der Mietwohnung hoch.
 - Der **STWEG-Verwalter** sieht unter «Wer hat Zugriff», wer über welche Wohnung Einsicht hat.
