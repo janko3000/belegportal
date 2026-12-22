@@ -59,10 +59,15 @@ function zeichneDokumente(ziel) {
         class: j === jahr ? 'aktiv' : '',
         onclick: () => neu(async () => { lesen.jahr = j; await ladeDokumente(); })
       }, `Geschäftsjahr ${j}`))),
-      el('div', { class: 'zeile' },
-        el('p', { style: 'margin:0' }, `${dokumente.length} Belege · Geschäftsjahr ${jahr}`),
-        el('button', { class: 'zweit', onclick: e => sammelPdf(e.target, objekt, jahr, dokumente) },
-          `Alle ${dokumente.length} Belege als ein PDF`)),
+      el('div', { class: 'download-leiste' },
+        el('p', {}, el('strong', {}, `${dokumente.length} Belege`), ` · Geschäftsjahr ${jahr}`),
+        el('div', { class: 'knopfgruppe' },
+          el('button', { class: 'zweit', title: 'Alle Belege in einer PDF-Datei, mit Inhaltsverzeichnis am Anfang',
+            onclick: e => sammelPdf(e.currentTarget, objekt, jahr, dokumente) }, 'Als ein PDF herunterladen'),
+          el('button', { class: 'zweit', title: 'Alle Belege als einzelne PDF-Dateien in einem ZIP-Archiv',
+            onclick: e => zipHerunterladen(e.currentTarget, objekt, jahr, dokumente) }, 'Als ZIP herunterladen'))),
+      el('p', { class: 'hinweis', style: 'margin-top:6px' },
+        'Ein PDF: alle Belege in einer Datei mit Inhaltsverzeichnis. ZIP: alle Belege als einzelne Dateien.'),
       el('ul', { class: 'liste' }, dokumente.map(d => el('li', {},
         el('span', { class: 'pdf' }, 'PDF'),
         el('span', { class: 'name' }, dokName(d)),
@@ -80,6 +85,47 @@ async function herunterladen(d) {
     .createSignedUrl(d.datei_pfad, 60, { download: dokName(d) + '.pdf' });
   if (error) return alert('Download nicht möglich: ' + error.message);
   location.href = data.signedUrl;
+}
+
+// Datei im Browser speichern
+function speichere(blob, dateiname) {
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: dateiname });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Zeichen, die Windows oder macOS in Dateinamen nicht mögen, ersetzen
+function dateiname(text) {
+  return text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 150) || 'Beleg';
+}
+
+// Alle Belege eines Jahres einzeln in ein ZIP-Archiv packen
+async function zipHerunterladen(knopf, objekt, jahr, dokumente) {
+  const text = knopf.textContent;
+  knopf.disabled = true;
+  try {
+    const dateien = {};
+    for (const [i, d] of dokumente.entries()) {
+      knopf.textContent = `Lade Beleg ${i + 1} von ${dokumente.length} …`;
+      const { data, error } = await sb.storage.from(BUCKET).download(d.datei_pfad);
+      if (error) throw error;
+      // Gleiche Namen durchnummerieren: «EKZ.pdf», «EKZ (2).pdf»
+      const basis = dateiname(dokName(d));
+      let name = `${basis}.pdf`, n = 2;
+      while (dateien[name]) name = `${basis} (${n++}).pdf`;
+      // PDFs sind schon komprimiert: nur einpacken (level 0), das ist schneller
+      dateien[name] = [new Uint8Array(await data.arrayBuffer()), { level: 0 }];
+    }
+    knopf.textContent = 'ZIP wird erstellt …';
+    const zip = fflate.zipSync(dateien);
+    speichere(new Blob([zip], { type: 'application/zip' }), dateiname(`Belege ${objekt.name} ${jahr}`) + '.zip');
+  } catch (e) {
+    alert('Das ZIP konnte nicht erstellt werden: ' + (e.message || e));
+  } finally {
+    knopf.disabled = false;
+    knopf.textContent = text;
+  }
 }
 
 // Alle Belege eines Jahres zu einem PDF mit Verzeichnis zusammenfügen
@@ -137,9 +183,7 @@ async function sammelPdf(knopf, objekt, jahr, dokumente) {
     }
 
     knopf.textContent = 'PDF wird erstellt …';
-    const blob = new Blob([await gesamt.save()], { type: 'application/pdf' });
-    const a = el('a', { href: URL.createObjectURL(blob), download: `Belege ${objekt.name} ${jahr}.pdf` });
-    document.body.append(a); a.click(); a.remove();
+    speichere(new Blob([await gesamt.save()], { type: 'application/pdf' }), dateiname(`Belege ${objekt.name} ${jahr}`) + '.pdf');
   } catch (e) {
     alert('Das Sammel-PDF konnte nicht erstellt werden: ' + (e.message || e));
   } finally {

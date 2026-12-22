@@ -134,3 +134,8 @@ td.knoepfe button { margin-left: 4px; }
 /* Auswahl «liegt in STWEG» in der Objektliste */
 select.klein-auswahl { width: auto; max-width: 260px; padding: 5px 8px; font-size: .85rem; }
 @media (max-width: 700px) { select.klein-auswahl { max-width: 100%; } }
+
+/* Download-Leiste über der Belegliste */
+.download-leiste { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.download-leiste p { margin: 0; flex: 1 1 200px; }
+.knopfgruppe { display: flex; gap: 8px; flex-wrap: wrap; }

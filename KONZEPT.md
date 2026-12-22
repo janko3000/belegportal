@@ -74,7 +74,7 @@ Die Regeln stehen in der Datenbank (Row Level Security), nicht in der Webseite.
 
 Eine Seite mit bis zu drei Ansichten. Oben rechts erscheinen nur die Knöpfe, die zur angemeldeten Person passen.
 
-- **Meine Dokumente** (Eigentümer, Mieter): Objekt wählen, Geschäftsjahr wählen, Belege einzeln oder als Sammel-PDF mit Verzeichnis herunterladen.
+- **Meine Dokumente** (Eigentümer, Mieter): Objekt wählen, Geschäftsjahr wählen, Belege einzeln herunterladen, alle zusammen «als ein PDF» mit Inhaltsverzeichnis oder «als ZIP» mit den einzelnen Dateien.
 - **Verwaltung** (Verwalter, Admin): Objekt wählen, Belege per Drag-and-drop hochladen (Bezeichnung und Nummer aus dem Dateinamen), Belege ansehen und löschen, Liste der Personen mit Zugriff.
 - **Admin** (nur Admin): Objekte, Personen und Zuordnungen erfassen, Zuordnungen aktivieren, deaktivieren und mit Datum versehen.
 
